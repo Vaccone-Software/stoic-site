@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Doc, DocPage } from "@/components/DocPage";
+import { search } from "@/content/search";
+import { JsonLd, article, breadcrumbs, maker, pageMetadata } from "@/lib/seo";
 import { loadContracts, renderDoc } from "@/lib/stoic";
 
-export const metadata: Metadata = {
-  title: "Design",
-  description:
-    "The design of Stoic: its principles, its architecture, and one written contract for each primitive.",
-};
+export const metadata = pageMetadata({ path: "/design/", ...search.design });
 
 export default async function Design() {
   const [{ html, title, headings }, contracts] = await Promise.all([
@@ -20,6 +17,18 @@ export default async function Design() {
   ];
   return (
     <DocPage
+      head={
+        <JsonLd
+          nodes={[
+            article("/design/", search.design.title, search.design.description),
+            breadcrumbs([
+              { name: "Stoic", path: "/" },
+              { name: "Design", path: "/design/" },
+            ]),
+            maker,
+          ]}
+        />
+      }
       current="design"
       eyebrow="Design"
       title={title ?? "Stoic design"}

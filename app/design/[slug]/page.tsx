@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Doc, DocPage } from "@/components/DocPage";
+import { search } from "@/content/search";
+import { JsonLd, article, breadcrumbs, maker, pageMetadata } from "@/lib/seo";
 import {
   contractBySlug,
   loadContracts,
@@ -17,12 +19,28 @@ export async function generateStaticParams() {
   return (await loadContracts()).map(({ slug }) => ({ slug }));
 }
 
+/** A contract in a search's words: its entry in content/search, or, for a
+    contract the library added since, its own title and the summary cut at
+    a sentence or a word so the result is never cut mid-word. */
+function described(contract: Contract) {
+  const entry = search.contracts[contract.slug];
+  if (entry) return entry;
+  const sentences = contract.summary.match(/[^.!?]+[.!?]+/g) ?? [contract.summary];
+  let description = "";
+  for (const sentence of sentences) {
+    if ((description + sentence).trim().length > 160) break;
+    description += sentence;
+  }
+  description ||= `${contract.summary.slice(0, 157).replace(/\s+\S*$/, "")}…`;
+  return {
+    title: `${contract.title} in Swift: Design Contract ${contract.number}`,
+    description: description.trim(),
+  };
+}
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { contract } = await contractBySlug((await params).slug);
-  return {
-    title: `${contract.number} · ${contract.title}`,
-    description: contract.summary,
-  };
+  return pageMetadata({ path: `/design/${contract.slug}/`, ...described(contract) });
 }
 
 function Neighbour({
@@ -60,6 +78,23 @@ export default async function ContractPage({ params }: Params) {
   const { html, headings } = await renderDoc(`design/${slug}.md`);
   return (
     <DocPage
+      head={
+        <JsonLd
+          nodes={[
+            article(
+              `/design/${contract.slug}/`,
+              described(contract).title,
+              described(contract).description
+            ),
+            breadcrumbs([
+              { name: "Stoic", path: "/" },
+              { name: "Design", path: "/design/" },
+              { name: contract.title, path: `/design/${contract.slug}/` },
+            ]),
+            maker,
+          ]}
+        />
+      }
       current="design"
       eyebrow={`Contract ${contract.number}`}
       title={contract.title}

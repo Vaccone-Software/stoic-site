@@ -12,12 +12,15 @@ const gutter = "px-5 md:px-10 lg:px-12";
  * and on wide screens a sticky table of contents in a left rail.
  */
 export function DocPage({
+  head,
   current,
   eyebrow,
   title,
   toc = [],
   children,
 }: {
+  /** What the page says to search engines, before everything else. */
+  head?: ReactNode;
   current?: NavSection;
   eyebrow: string;
   title: string;
@@ -28,6 +31,7 @@ export function DocPage({
   const rail = toc.length > 1;
   return (
     <>
+      {head}
       <div className="border-b border-rule">
         <div className={`${frame} ${gutter} py-5`}>
           <SiteHeader current={current} />

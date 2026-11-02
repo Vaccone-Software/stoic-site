@@ -5,6 +5,8 @@ import {
   IM_Fell_English,
   League_Gothic,
 } from "next/font/google";
+import { search } from "@/content/search";
+import { servedFrom } from "@/lib/seo";
 import "./globals.css";
 
 const leagueGothic = League_Gothic({
@@ -27,14 +29,13 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Images resolve against the host serving this build; the canonical
+// address is each page's own (lib/seo), so a page that forgot one, and the
+// 404, never claim to be the homepage.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://vaccone-software.github.io/stoic-site/"),
-  title: {
-    default: "Stoic: reliable async code for Swift",
-    template: "%s · Stoic",
-  },
-  description:
-    "A Swift library for async code that has to keep working: timeouts that cancel, retries with budgets, cleanup that always runs, supervision, validated data, and deterministic tests.",
+  metadataBase: servedFrom,
+  title: { default: search.home.title, template: "%s · Stoic" },
+  description: search.home.description,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

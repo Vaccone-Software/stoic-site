@@ -1,11 +1,9 @@
-import type { Metadata } from "next";
 import { Doc, DocPage } from "@/components/DocPage";
+import { search } from "@/content/search";
+import { pageMetadata } from "@/lib/seo";
 import { loadReleases } from "@/lib/stoic";
 
-export const metadata: Metadata = {
-  title: "Changelog",
-  description: "Every release of Stoic, newest first, from its GitHub releases.",
-};
+export const metadata = pageMetadata({ path: "/changelog/", ...search.changelog });
 
 export default async function Changelog() {
   const releases = await loadReleases();

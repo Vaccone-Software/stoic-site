@@ -1,12 +1,9 @@
-import type { Metadata } from "next";
 import { DocPage } from "@/components/DocPage";
+import { search } from "@/content/search";
 import { site } from "@/content/site";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Credits",
-  description:
-    "Where the engraved plates on the Stoic homepage come from, and their licences.",
-};
+export const metadata = pageMetadata({ path: "/credits/", ...search.credits });
 
 export default function Credits() {
   return (

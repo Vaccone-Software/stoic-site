@@ -1,7 +1,11 @@
 import { Mosaic } from "@/components/Mosaic";
 import { SiteHeader } from "@/components/SiteHeader";
 import { plateById, site } from "@/content/site";
+import { search } from "@/content/search";
+import { JsonLd, library, maker, pageMetadata } from "@/lib/seo";
 import { loadVersion } from "@/lib/stoic";
+
+export const metadata = pageMetadata({ path: "/", ...search.home, absolute: true });
 
 export default async function Home() {
   const version = await loadVersion();
@@ -23,6 +27,19 @@ export default async function Home() {
   }));
   return (
     <>
+      <JsonLd
+        nodes={[
+          library(version),
+          {
+            "@type": "WebSite",
+            "@id": "https://stoic.vaccone.software/#site",
+            name: "Stoic",
+            url: "https://stoic.vaccone.software/",
+            publisher: { "@id": maker["@id"] },
+          },
+          maker,
+        ]}
+      />
       {/* The page is the whole floor, under the header; the credits are their own page. */}
       <div className="flex min-h-svh flex-col">
         <div className="border-b border-rule">
