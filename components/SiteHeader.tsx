@@ -1,22 +1,6 @@
 import Link from "next/link";
 import { Mark } from "@/components/Mark";
-import { site } from "@/content/site";
-import { docs } from "@/lib/paths";
-
-export type NavSection = "adopting" | "design" | "changelog";
-
-// The DocC reference and GitHub are not pages of this app, so they are plain
-// links; the rest go through next/link, which adds the base path.
-const nav: readonly (
-  | { label: string; href: string; external: true }
-  | { label: string; href: string; section: NavSection }
-)[] = [
-  { label: "Docs", href: docs(), external: true },
-  { label: "Adopting", href: "/adopting/", section: "adopting" },
-  { label: "Design", href: "/design/", section: "design" },
-  { label: "Changelog", href: "/changelog/", section: "changelog" },
-  { label: "GitHub", href: site.repository, external: true },
-];
+import { nav, type NavSection } from "@/lib/nav";
 
 /** The wordmark and the primary navigation, on every page. */
 export function SiteHeader({ current }: { current?: NavSection }) {
@@ -36,17 +20,19 @@ export function SiteHeader({ current }: { current?: NavSection }) {
       >
         {nav.map((item) => {
           const className =
-            "section" in item && item.section === current
+            item.section && item.section === current
               ? "text-print"
               : "hover:text-print";
-          return "external" in item ? (
+          // The DocC reference and GitHub are not pages of this app, so they
+          // are plain links; next/link adds the base path to the rest.
+          return "href" in item ? (
             <a key={item.label} href={item.href} className={className}>
               {item.label}
             </a>
           ) : (
             <Link
               key={item.label}
-              href={item.href}
+              href={item.route}
               className={className}
               aria-current={item.section === current ? "page" : undefined}
             >

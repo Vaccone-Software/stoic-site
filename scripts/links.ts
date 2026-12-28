@@ -1,7 +1,8 @@
 // Crawls the static export and checks that every internal link and asset
 // resolves to a file, and that every #fragment names an id on its page.
-// Links into /docs are skipped: the DocC reference is built by another job
-// and copied in after the export.
+// The DocC reference's pages are checked too, header included; what its
+// renderer draws is not in the HTML. A build without the reference (a base
+// path and no DOCS_ARCHIVE) skips links into /docs.
 //
 //   bun run build && bun run links      (same NEXT_PUBLIC_BASE_PATH as the build)
 import { Glob } from "bun";
@@ -14,6 +15,8 @@ if (!existsSync(root)) {
   console.error(`No ${root}. Run \`bun run build\` first.`);
   process.exit(1);
 }
+
+const hasDocs = existsSync(join(root, "docs"));
 
 type Page = { links: string[]; ids: Set<string> };
 const pages = new Map<string, Page>();
@@ -72,7 +75,7 @@ for (const [file, page] of pages) {
       }
       path = path.slice(basePath.length) || "/";
     }
-    if (path.startsWith("/docs/")) {
+    if (!hasDocs && path.startsWith("/docs/")) {
       skipped++;
       continue;
     }

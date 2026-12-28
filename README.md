@@ -2,7 +2,7 @@
 
 The website for [Stoic](https://github.com/Vaccone-Software/stoic), robustness primitives for Swift apps.
 
-A static Next.js site, built with Bun and deployed to GitHub Pages on every push to `main`. It lives apart from the library so that apps depending on Stoic never download the site's images and tooling.
+A static Next.js site, built with Bun served at [stoic.vaccone.software](https://stoic.vaccone.software/) by Vercel, with a copy on GitHub Pages. It lives apart from the library so that apps depending on Stoic never download the site's images and tooling.
 
 ## Working on it
 
@@ -16,7 +16,7 @@ bun run links          # checks every internal link and #fragment in out/
 
 `bun run docc-plates ../stoic/Sources/Stoic/Stoic.docc/Resources` reprints the plates for the guide chapters in Stoic's DocC catalog, as 1-bit PNGs.
 
-`bun run shots` also fails on console errors and on anything wider than the page, and checks the home page's mosaic: that the seal is never cut off or moved (at the photographed sizes and a sweep of others), that no tile label is clipped, that hovering a tile reads it, and that on a phone a tap opens it in place. Look at the screenshots in `screenshots/` before calling a visual change done.
+`bun run shots` also fails on console errors and on anything wider than the page, and checks that the site's header is on the DocC reference and stays there from page to page, and the home page's mosaic: that the seal is never cut off or moved (at the photographed sizes and a sweep of others), that no tile label is clipped, that hovering a tile reads it, and that on a phone a tap opens it in place. Look at the screenshots in `screenshots/` before calling a visual change done.
 
 ## How it is put together
 
@@ -29,7 +29,17 @@ bun run links          # checks every internal link and #fragment in out/
 - `components/Mosaic.tsx`: the home page, a client component: tiles of live static (only tiles that are on screen are printed; a still frame for reduced motion; only the tile in hand if the machine is slow), the failure sequence, the legend and, on a phone, the two-column grid where a tap opens a tile. `content/site.ts` holds the tiles, and the build fails if they leave a hole in the floor or crop outside their plate.
 - `public/plates/`: the images, credited under "Image credits" in the footer of the home page. All are public domain or CC0 except one, which its source licenses CC BY-SA 4.0 (see `content/site.ts`). Crops in `content/site.ts` are in each image's pixels, so replacing an image with one of another size means updating its `width` and `height`.
 - The version on the home page and in the footer is the tag of Stoic's newest release, read with the changelog's releases at build time.
-- `/docs`: Stoic's DocC reference. The deploy workflow builds it from the library's `main` on an Xcode 27 runner and copies it into the export; it is not in this repository.
+- `/docs`: Stoic's DocC reference, which is not in this repository. The deploy workflow builds it from the library's `main` on an Xcode 27 runner; `scripts/fetch-docs.ts` unpacks it into the build and writes the site's header (`lib/docs-header.ts`) into every page, since DocC has no way back to the site of its own. `lib/nav.ts` is the navigation both headers share.
+
+## Deploying
+
+`.github/workflows/deploy.yml` runs on every push to `main` and once a day, so a new Stoic release, its documentation and its design notes reach both hosts within a day with nobody touching this repository:
+
+1. `docs` builds the reference. GitHub sometimes has no Xcode 27 Mac to give and cancels the job after 15 minutes; the run then goes on with the last reference built, and ends red.
+2. `build` and `deploy` publish GitHub Pages, with the reference for Vercel (`docs-root.tgz`) beside it.
+3. `vercel` waits out Pages' cache, calls the deploy hook in the repository secret `VERCEL_DEPLOY_HOOK` (project `stoic`, branch `main`), and fails if stoic.vaccone.software does not show the newest release. Without the secret it fails, and the domain stays as it was.
+
+`keep-scheduled` keeps GitHub from turning the schedule off after 60 days without a commit.
 
 ## Style
 

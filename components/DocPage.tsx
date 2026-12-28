@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader, type NavSection } from "@/components/SiteHeader";
+import { SiteHeader } from "@/components/SiteHeader";
+import type { NavSection } from "@/lib/nav";
 import type { Heading } from "@/lib/markdown";
 
 /** The width of a reading page: the header, rail, article and footer share it. */

@@ -2,10 +2,13 @@
 // laptop and wide sizes, so a change is reviewed as people will see it. Also
 // fails on console errors and on any element wider than the page, and checks
 // the home page's mosaic: that its seal is never cut off or moved, that no
-// tile label is clipped, and that a tile can be read by hover or by tap.
+// tile label is clipped, and that a tile can be read by hover or by tap. On
+// the DocC reference it checks that the site's header is there, in the light
+// and the dark, stays as the reader moves between pages, and leads home.
 //
 //   bun run build && bun run shots
-import { chromium, type Page } from "playwright";
+//   bun run shots phone tablet      (only these sizes; "seal" is the sweep)
+import { chromium, type Browser, type Page } from "playwright";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
 
@@ -22,13 +25,22 @@ const pages = [
 ];
 // Paths that must answer 404 with the site's own page.
 const missing = new Set(["/no-such-page/"]);
-const viewports = [
+const sizes = [
   { name: "phone", width: 390, height: 844 },
   { name: "tablet", width: 768, height: 1024 },
   { name: "small", width: 1280, height: 720 },
   { name: "laptop", width: 1440, height: 900 },
   { name: "wide", width: 1920, height: 1080 },
 ];
+const only = process.argv.slice(2);
+const wanted = (name: string) => only.length === 0 || only.includes(name);
+for (const name of only) {
+  if (name !== "seal" && !sizes.some((size) => size.name === name)) {
+    console.error(`No size called ${name}.`);
+    process.exit(1);
+  }
+}
+const viewports = sizes.filter((size) => wanted(size.name));
 // The mosaic has its phone layout at this width and below.
 const phoneLayout = 900;
 // Sizes between and beyond the photographed ones, for the seal alone.
@@ -167,6 +179,52 @@ async function checkSealSizes(page: Page, problems: string[]) {
   }
 }
 
+/** The site's header on the DocC reference: the way back from it. */
+async function checkDocs(browser: Browser, viewport: (typeof viewports)[number], problems: string[]) {
+  const touch = viewport.width <= phoneLayout;
+  const page = await browser.newPage({
+    viewport: { width: viewport.width, height: viewport.height },
+    hasTouch: touch,
+    isMobile: touch,
+  });
+  page.on("pageerror", (error) => problems.push(`${viewport.name} docs: page error: ${error.message}`));
+  const origin = `http://localhost:${server.port}`;
+  const check = async (where: string) => {
+    const home = page.locator(".site-header-home");
+    if ((await page.locator(".site-header").count()) !== 1 || !(await home.isVisible()))
+      problems.push(`${viewport.name} ${where}: the site's header is missing`);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 0) problems.push(`${viewport.name} ${where}: page is ${overflow}px wider than the viewport`);
+  };
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${origin}/docs/documentation/stoic/`, { waitUntil: "networkidle" });
+    await page.locator("#app-main h1").waitFor();
+    await check(`docs, ${scheme}`);
+    await page.screenshot({ path: join(outDir, `docs-${viewport.name}-${scheme}-fold.png`) });
+  }
+  // To another page by the reference's own link, which loads no new document.
+  await page.evaluate(() => Object.assign(window, { sameDocument: true }));
+  const title = await page.locator("#app-main h1").innerText();
+  await page.locator("#app-main a.link", { hasText: /^Time$/ }).click();
+  await page.waitForFunction((was) => {
+    const h1 = document.querySelector<HTMLElement>("#app-main h1");
+    return h1 !== null && h1.innerText !== was;
+  }, title);
+  if (!(await page.evaluate(() => "sameDocument" in window)))
+    problems.push(`${viewport.name} docs: following a link loaded a new document, so this checks nothing`);
+  await check("docs, after following a link");
+  await page.screenshot({ path: join(outDir, `docs-${viewport.name}-followed-fold.png`) });
+  // By keyboard: the header's first link is the page's first stop.
+  await page.goto(`${origin}/docs/documentation/stoic/`, { waitUntil: "networkidle" });
+  await page.keyboard.press("Tab");
+  if (!(await page.evaluate(() => document.activeElement?.matches(".site-header-home"))))
+    problems.push(`${viewport.name} docs: Tab does not reach the link home first`);
+  await page.keyboard.press("Enter");
+  await page.waitForURL(`${origin}/`);
+  await page.close();
+}
+
 const server = Bun.serve({
   port: 0,
   async fetch(request) {
@@ -233,13 +291,14 @@ for (const viewport of viewports) {
   }
   await page.close();
 }
-{
+if (wanted("seal")) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on("pageerror", (error) => problems.push(`seal sizes: page error: ${error.message}`));
   await page.goto(`http://localhost:${server.port}/`, { waitUntil: "networkidle" });
   await checkSealSizes(page, problems);
   await page.close();
 }
+await Promise.all(viewports.map((viewport) => checkDocs(browser, viewport, problems)));
 await browser.close();
 server.stop();
 

@@ -5,7 +5,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
-  # Picks up documentation changes in the library.
+  # Picks up the library's releases and documentation changes, for both hosts:
+  # GitHub Pages (deploy) and stoic.vaccone.software (vercel).
   schedule:
     - cron: "17 6 * * *"
 
@@ -19,7 +20,9 @@ permissions:
 jobs:
   docs:
     # Stoic's DocC reference, built from the library's main branch. Needs Xcode
-    # 27, the library's platform floor.
+    # 27, the library's platform floor. GitHub does not always have a Mac to
+    # give: it cancels a job that has waited 15 minutes for one, whatever the
+    # timeout here. The jobs below then go on with the last reference built.
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
@@ -52,7 +55,14 @@ jobs:
 
   build:
     needs: docs
+    # Also when docs failed: a new release must not wait for a Mac. The run
+    # still ends red, since the reference was not rebuilt. `always()` rather
+    # than `!cancelled()`, because a job GitHub found no Mac for is cancelled.
+    if: always()
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
@@ -67,6 +77,30 @@ jobs:
         with:
           repository: Vaccone-Software/stoic
           path: stoic
+      - name: Find the last reference built from main
+        id: last-docs
+        if: needs.docs.result != 'success'
+        # A fork's branch can be called main too, so its runs are left out.
+        run: |
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=docs&per_page=100" --jq '
+            [.artifacts[]
+              | select(.expired | not)
+              | select(.workflow_run.head_branch == "main")
+              | select(.workflow_run.head_repository_id == .workflow_run.repository_id)]
+            | sort_by(.created_at) | last | .workflow_run.id // empty')
+          if [ -z "$run" ]; then
+            echo "::error::The docs job failed and no earlier reference is left to use."
+            exit 1
+          fi
+          echo "::warning::The docs job failed; using the reference built in run $run."
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v5
+        with:
+          name: docs
+          run-id: ${{ steps.last-docs.outputs.run || github.run_id }}
+          github-token: ${{ github.token }}
       - name: Build
         # The project URL serves the site under /stoic-site. The token lifts
         # the GitHub API's rate limit for the changelog's release fetch.
@@ -74,24 +108,22 @@ jobs:
         env:
           NEXT_PUBLIC_BASE_PATH: /stoic-site
           STOIC_DIR: stoic
+          DOCS_ARCHIVE: docs.tgz
           GITHUB_TOKEN: ${{ github.token }}
       - name: Check links
         run: bun run links
         env:
           NEXT_PUBLIC_BASE_PATH: /stoic-site
-      - uses: actions/download-artifact@v5
-        with:
-          name: docs
-      - run: mkdir -p out/docs && tar -xzf docs.tgz -C out/docs && cp docs-root.tgz out/
-      # The docs wear the site's favicon, not DocC's.
-      - run: cp app/favicon.ico out/docs/favicon.ico && cp app/icon.svg out/docs/favicon.svg
+      # For the build on Vercel (scripts/fetch-docs.ts).
+      - run: cp docs-root.tgz out/
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:
           path: out
 
   deploy:
-    if: github.ref == 'refs/heads/main'
+    # `always()` because docs, which build needs, may have failed.
+    if: always() && needs.build.result == 'success' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:
@@ -103,3 +135,56 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # stoic.vaccone.software. Vercel builds on a push but knows nothing of the
+  # library, so this asks it to build again once GitHub Pages has the new
+  # reference, which that build downloads. VERCEL_DEPLOY_HOOK is a deploy hook
+  # of the Vercel project `stoic` for the branch main.
+  vercel:
+    if: always() && needs.deploy.result == 'success'
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Ask Vercel to build
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::The secret VERCEL_DEPLOY_HOOK is not set, so stoic.vaccone.software was not rebuilt."
+            exit 1
+          fi
+          # GitHub Pages' CDN may serve the old docs-root.tgz for 10 minutes
+          # after a deploy, and nothing in the request can get past it.
+          sleep 620
+          curl -fsS --retry 5 --retry-all-errors -X POST -o /dev/null "$HOOK"
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+      # The hook answers before the build, so a failed build would go unseen.
+      - name: Check that the site names the newest release
+        run: |
+          tag=$(gh api "repos/Vaccone-Software/stoic/releases?per_page=100" --jq '
+            [.[] | select(.draft | not)] | sort_by(.published_at) | last | .tag_name')
+          for _ in $(seq 30); do
+            page=$(curl -fsS https://stoic.vaccone.software/changelog/ || true)
+            if grep -qF "/releases/tag/$tag\"" <<< "$page"; then
+              echo "stoic.vaccone.software has $tag."
+              exit 0
+            fi
+            sleep 20
+          done
+          echo "::error::stoic.vaccone.software does not have $tag 10 minutes after its build was asked for. See the project stoic on Vercel."
+          exit 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # GitHub turns off a public repository's schedules after 60 days without a
+  # commit, and this repository can go longer than that. Enabling the workflow,
+  # though it is enabled, starts the count again.
+  keep-scheduled:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/deploy.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

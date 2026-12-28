@@ -13,6 +13,7 @@ const eslintConfig = defineConfig([
     "stoic/**",
     ".stoic/**",
     "build/**",
+    "public/docs/**",
     "next-env.d.ts",
   ]),
 ]);
