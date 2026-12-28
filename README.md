@@ -35,6 +35,8 @@ bun run links          # checks every internal link and #fragment in out/
 
 Vercel builds and deploys every push to `main`. The build describes one Stoic, its newest release (pre-releases count): the version, the changelog, Adopting, the design notes and the contracts are read from that release, and `/docs` from its `docs-root.tgz`. If that release has none, `/docs` stays at the newest one that does, and the build log says so. A release or a reference that cannot be read fails the build, and the last deploy stays up.
 
+A new Stoic release deploys the site too. Stoic's `scripts/release.sh` attaches `docs-root.tgz` as it publishes, and Stoic's `.github/workflows/release.yml` then calls this project's Vercel deploy hook and checks that the domain names the release. The hook's URL is the Actions secret `VERCEL_DEPLOY_HOOK` in the [stoic](https://github.com/Vaccone-Software/stoic) repository, not in this one. To deploy without a release or a push, run that workflow by hand.
+
 Until a release has a `docs-root.tgz`, the reference is the last one this repository published to GitHub Pages, so that copy must stay up until then. Afterwards, delete `beforeAssets` from `scripts/fetch-docs.ts`.
 
 `.github/workflows/check.yml` lints, builds, typechecks and checks links on pushes to `main` and pull requests. It deploys nothing.
