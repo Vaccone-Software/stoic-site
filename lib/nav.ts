@@ -6,7 +6,7 @@ export type NavSection = "docs" | "adopting" | "design" | "changelog";
 /**
  * The primary navigation, on this site's pages (components/SiteHeader.tsx)
  * and on the DocC reference (lib/docs-header.ts). A `route` is a page of this
- * app, without the base path; an `href` is not, and is complete.
+ * app; an `href` is not.
  */
 export const nav: readonly (
   | { label: string; href: string; section?: NavSection }

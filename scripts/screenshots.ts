@@ -231,7 +231,7 @@ const server = Bun.serve({
     let path = new URL(request.url).pathname;
     if (path.endsWith("/")) path += "index.html";
     const file = Bun.file(join(root, decodeURIComponent(path)));
-    // Like GitHub Pages: a missing path answers 404 with the site's 404.html.
+    // Like Vercel: a missing path answers 404 with the site's 404.html.
     return (await file.exists())
       ? new Response(file)
       : new Response(Bun.file(join(root, "404.html")), {

@@ -1,0 +1,34 @@
+name: Check
+
+# Vercel deploys stoic.vaccone.software on every push to main; this only checks.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      # The same build as Vercel's. The token lifts the GitHub API's rate
+      # limit, for reading Stoic's releases.
+      - run: bun run build
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+      # After the build, which writes the types of the routes.
+      - run: bun run typecheck
+      - run: bun run links

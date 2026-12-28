@@ -5,8 +5,7 @@ import {
   IM_Fell_English,
   League_Gothic,
 } from "next/font/google";
-import { search } from "@/content/search";
-import { servedFrom } from "@/lib/seo";
+import { origin, search } from "@/content/search";
 import "./globals.css";
 
 const leagueGothic = League_Gothic({
@@ -33,7 +32,7 @@ const geistMono = Geist_Mono({
 // address is each page's own (lib/seo), so a page that forgot one, and the
 // 404, never claim to be the homepage.
 export const metadata: Metadata = {
-  metadataBase: servedFrom,
+  metadataBase: new URL(origin),
   title: { default: search.home.title, template: "%s · Stoic" },
   description: search.home.description,
 };

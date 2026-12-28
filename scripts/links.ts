@@ -1,22 +1,18 @@
 // Crawls the static export and checks that every internal link and asset
 // resolves to a file, and that every #fragment names an id on its page.
 // The DocC reference's pages are checked too, header included; what its
-// renderer draws is not in the HTML. A build without the reference (a base
-// path and no DOCS_ARCHIVE) skips links into /docs.
+// renderer draws is not in the HTML.
 //
-//   bun run build && bun run links      (same NEXT_PUBLIC_BASE_PATH as the build)
+//   bun run build && bun run links
 import { Glob } from "bun";
 import { existsSync, statSync } from "node:fs";
 import { join, posix } from "node:path";
 
 const root = join(import.meta.dir, "..", "out");
-const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 if (!existsSync(root)) {
   console.error(`No ${root}. Run \`bun run build\` first.`);
   process.exit(1);
 }
-
-const hasDocs = existsSync(join(root, "docs"));
 
 type Page = { links: string[]; ids: Set<string> };
 const pages = new Map<string, Page>();
@@ -55,7 +51,6 @@ function fileFor(path: string): string | undefined {
 
 const problems: string[] = [];
 let checked = 0;
-let skipped = 0;
 let external = 0;
 
 for (const [file, page] of pages) {
@@ -65,22 +60,10 @@ for (const [file, page] of pages) {
       external++;
       continue;
     }
-    // Relative links resolve against where the page is served, base path included.
-    const url = new URL(raw, `http://site${basePath}${here}`);
-    let path = url.pathname;
-    if (basePath) {
-      if (path !== basePath && !path.startsWith(`${basePath}/`)) {
-        problems.push(`${file}: ${raw} is missing the base path ${basePath}`);
-        continue;
-      }
-      path = path.slice(basePath.length) || "/";
-    }
-    if (!hasDocs && path.startsWith("/docs/")) {
-      skipped++;
-      continue;
-    }
+    // Relative links resolve against where the page is served.
+    const url = new URL(raw, `http://site${here}`);
     checked++;
-    const target = fileFor(path);
+    const target = fileFor(url.pathname);
     if (!target) {
       problems.push(`${file}: ${raw} does not resolve to a file`);
       continue;
@@ -95,7 +78,7 @@ for (const [file, page] of pages) {
 }
 
 console.log(
-  `${pages.size} pages, ${checked} internal links checked, ${skipped} into /docs skipped, ${external} external.`
+  `${pages.size} pages, ${checked} internal links checked, ${external} external.`
 );
 if (problems.length > 0) {
   console.error([...new Set(problems)].join("\n"));

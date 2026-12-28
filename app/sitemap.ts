@@ -9,9 +9,7 @@ export const dynamic = "force-static";
 
 // Every page, at its canonical address, and every page of the DocC
 // reference the build carries: a symbol's page is where a search for the
-// symbol should land. The reference is in public/docs only on a build
-// served from the domain root (scripts/fetch-docs.ts), which is the one
-// whose addresses are canonical.
+// symbol should land (scripts/fetch-docs.ts puts it in public/docs).
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const contracts = await loadContracts();
   const pages = [

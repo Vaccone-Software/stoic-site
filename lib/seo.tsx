@@ -2,25 +2,16 @@ import type { Metadata } from "next";
 import { canonical, origin } from "@/content/search";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { asset, basePath } from "@/lib/paths";
 import { repository } from "@/lib/stoic";
 
 // What a page tells a search engine and a link preview, said one way for
-// every page. Two builds serve the site: Vercel at the domain root, and
-// GitHub Pages under /stoic-site. Each resolves its own images against the
-// host that serves it (Next adds the base path), and both name the domain
-// as canonical.
-
-export const servedFrom = new URL(
-  basePath ? "https://vaccone-software.github.io" : origin
-);
+// every page.
 
 // The one card every page unfurls as (app/opengraph-image.png). Next adds
 // it only to pages that leave openGraph alone, and each page here says its
-// own, so it is named again: under the base path, against the host serving
-// this build.
+// own, so it is named again.
 const card = {
-  url: asset("/opengraph-image.png"),
+  url: "/opengraph-image.png",
   width: 1200,
   height: 630,
   alt: readFileSync(

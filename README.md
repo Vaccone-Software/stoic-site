@@ -2,7 +2,7 @@
 
 The website for [Stoic](https://github.com/Vaccone-Software/stoic), robustness primitives for Swift apps.
 
-A static Next.js site, built with Bun served at [stoic.vaccone.software](https://stoic.vaccone.software/) by Vercel, with a copy on GitHub Pages. It lives apart from the library so that apps depending on Stoic never download the site's images and tooling.
+A static Next.js site, built with Bun and served at [stoic.vaccone.software](https://stoic.vaccone.software/) by Vercel. It lives apart from the library so that apps depending on Stoic never download the site's images and tooling.
 
 ## Working on it
 
@@ -21,7 +21,7 @@ bun run links          # checks every internal link and #fragment in out/
 ## How it is put together
 
 - `content/site.ts`: everything the pages say, declared with Effect Schema and decoded at build time. Bad content fails the build.
-- `lib/stoic.ts`: reads the library's Markdown (`docs/Adopting.md`, `DESIGN.md`, `design/*.md`) from a Stoic checkout at build time, and the GitHub releases for `/changelog/`. `STOIC_DIR` names the checkout (default `../stoic`); `GITHUB_TOKEN` lifts the API rate limit. Links inside the Markdown are rewritten to this site's routes or to GitHub. A missing checkout, a malformed contract or a failed fetch stops the build.
+- `lib/stoic.ts`: reads the library's Markdown (`docs/Adopting.md`, `DESIGN.md`, `design/*.md`) from a Stoic checkout at build time, and the GitHub releases for `/changelog/`. `STOIC_DIR` names the checkout (default `../stoic`); without one, `scripts/fetch-stoic.ts` downloads the newest release's files, as on Vercel. `GITHUB_TOKEN` lifts the API rate limit. Links inside the Markdown are rewritten to this site's routes or to GitHub. A missing checkout, a malformed contract or a failed fetch stops the build.
 - `lib/markdown.ts`, `lib/highlight.ts`: Markdown to HTML with `marked`, GitHub heading ids, and code highlighted with `shiki` in a theme drawn from the palette.
 - `app/adopting`, `app/design`, `app/changelog`, `app/not-found.tsx`: the reading pages, framed by `components/DocPage.tsx`; the header and footer are shared with the landing page.
 - `lib/plates.ts`: the plate renderer: an engraving printed in two colours as live static, set in an arched marble niche (the DocC plates and icons) or cropped to fill a tile (the home page).
@@ -29,17 +29,15 @@ bun run links          # checks every internal link and #fragment in out/
 - `components/Mosaic.tsx`: the home page, a client component: tiles of live static (only tiles that are on screen are printed; a still frame for reduced motion; only the tile in hand if the machine is slow), the failure sequence, the legend and, on a phone, the two-column grid where a tap opens a tile. `content/site.ts` holds the tiles, and the build fails if they leave a hole in the floor or crop outside their plate.
 - `public/plates/`: the images, credited under "Image credits" in the footer of the home page. All are public domain or CC0 except one, which its source licenses CC BY-SA 4.0 (see `content/site.ts`). Crops in `content/site.ts` are in each image's pixels, so replacing an image with one of another size means updating its `width` and `height`.
 - The version on the home page and in the footer is the tag of Stoic's newest release, read with the changelog's releases at build time.
-- `/docs`: Stoic's DocC reference, which is not in this repository. The deploy workflow builds it from the library's `main` on an Xcode 27 runner; `scripts/fetch-docs.ts` unpacks it into the build and writes the site's header (`lib/docs-header.ts`) into every page, since DocC has no way back to the site of its own. `lib/nav.ts` is the navigation both headers share.
+- `/docs`: Stoic's DocC reference, which is not in this repository because it needs Xcode 27 to build. `scripts/fetch-docs.ts` takes it from the newest Stoic release that has it attached as `docs-root.tgz`, and writes the site's header (`lib/docs-header.ts`) into every page, since DocC has no way back to the site of its own. `lib/nav.ts` is the navigation both headers share.
 
 ## Deploying
 
-`.github/workflows/deploy.yml` runs on every push to `main` and once a day, so a new Stoic release, its documentation and its design notes reach both hosts within a day with nobody touching this repository:
+Vercel builds and deploys every push to `main`. The build describes one Stoic, its newest release (pre-releases count): the version, the changelog, Adopting, the design notes and the contracts are read from that release, and `/docs` from its `docs-root.tgz`. If that release has none, `/docs` stays at the newest one that does, and the build log says so. A release or a reference that cannot be read fails the build, and the last deploy stays up.
 
-1. `docs` builds the reference. GitHub sometimes has no Xcode 27 Mac to give and cancels the job after 15 minutes; the run then goes on with the last reference built, and ends red.
-2. `build` and `deploy` publish GitHub Pages, with the reference for Vercel (`docs-root.tgz`) beside it.
-3. `vercel` waits out Pages' cache, calls the deploy hook in the repository secret `VERCEL_DEPLOY_HOOK` (project `stoic`, branch `main`), and fails if stoic.vaccone.software does not show the newest release. Without the secret it fails, and the domain stays as it was.
+Until a release has a `docs-root.tgz`, the reference is the last one this repository published to GitHub Pages, so that copy must stay up until then. Afterwards, delete `beforeAssets` from `scripts/fetch-docs.ts`.
 
-`keep-scheduled` keeps GitHub from turning the schedule off after 60 days without a commit.
+`.github/workflows/check.yml` lints, builds, typechecks and checks links on pushes to `main` and pull requests. It deploys nothing.
 
 ## Style
 

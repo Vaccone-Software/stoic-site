@@ -9,7 +9,7 @@
 // light-dark() reads.
 import { colours, markShapes, wordmark } from "@/lib/mark";
 import { nav } from "@/lib/nav";
-import { asset, docs, route } from "@/lib/paths";
+import { docs } from "@/lib/paths";
 
 export const docsHeaderCss = `.site-header {
   --site-ground: light-dark(${colours.paper}, ${colours.ground});
@@ -75,10 +75,10 @@ export const docsHeaderCss = `.site-header {
 const open = "<!--site-header-->";
 const close = "<!--/site-header-->";
 
-const stylesheet = `${open}<link rel="stylesheet" href="${asset("/docs/site-header.css")}">${close}`;
+const stylesheet = `${open}<link rel="stylesheet" href="/docs/site-header.css">${close}`;
 
 const links = nav.map((item) => {
-  const href = "href" in item ? item.href : route(item.route);
+  const href = "href" in item ? item.href : item.route;
   // Every page here is within Docs, so it is marked, though only one is it.
   const current = item.section === "docs" ? ' aria-current="true"' : "";
   return `<a href="${href}"${current}>${item.label}</a>`;
@@ -86,7 +86,7 @@ const links = nav.map((item) => {
 
 const header =
   `${open}<header class="site-header">` +
-  `<a class="site-header-home" href="${route("/")}" aria-label="Stoic home">` +
+  `<a class="site-header-home" href="/" aria-label="Stoic home">` +
   `<svg viewBox="0 0 64 64" width="28" height="28" aria-hidden="true">${markShapes({ print: "currentColor", accent: "var(--site-accent)" })}</svg>` +
   `<svg viewBox="0 0 ${wordmark.width} ${wordmark.height}" width="${(wordmark.width * 0.3).toFixed(1)}" height="${(wordmark.height * 0.3).toFixed(1)}" fill="currentColor" aria-hidden="true"><path d="${wordmark.path}"/></svg>` +
   `</a><nav aria-label="Stoic site">${links.join("")}</nav></header>${close}`;

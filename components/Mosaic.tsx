@@ -20,7 +20,6 @@ import {
   type Crack,
   type Inlay,
 } from "@/lib/mosaic";
-import { asset } from "@/lib/paths";
 import { printStatic, tileTones, type Crop } from "@/lib/plates";
 
 /** One tile, with everything the legend says about it. */
@@ -96,7 +95,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
       element.decoding = "async";
       element.onload = () => resolve(element);
       element.onerror = () => reject(new Error(`Cannot load ${src}`));
-      element.src = asset(src);
+      element.src = src;
     });
     images.set(src, image);
   }

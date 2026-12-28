@@ -5,9 +5,8 @@ import { Schema } from "effect";
 // page uses once they are reading. Decoded at build, so a title that would
 // be cut off in a result fails the build instead of shipping.
 
-/** The one address the site is known by. GitHub Pages serves a copy under
-    /stoic-site; every page names this host as canonical, so the copy is
-    never counted as a second site. */
+/** The one address the site is known by, which every page names as
+    canonical. */
 export const origin = "https://stoic.vaccone.software";
 
 // Results cut a title near 60 characters and a description near 160. The

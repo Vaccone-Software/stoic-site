@@ -1,9 +1,8 @@
-import { existsSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { posix, resolve } from "node:path";
 import { Schema } from "effect";
 import { inlineText, renderMarkdown, type Rendered } from "./markdown";
-import { route } from "./paths";
 
 // Everything the site reads from the library: the Markdown in a Stoic
 // checkout and the repository's releases. Read at build time, decoded with
@@ -14,15 +13,25 @@ export const repository = "Vaccone-Software/stoic";
 const repositoryUrl = `https://github.com/${repository}`;
 
 /**
+ * Where `scripts/fetch-stoic.ts` puts the newest release's files, and the tag
+ * they are of (as on Vercel, which clones this repository alone).
+ */
+export const downloadedStoic = () => resolve(process.cwd(), ".stoic");
+export const downloadedTag = () => resolve(downloadedStoic(), ".release-tag");
+
+/**
  * The Stoic checkout: `STOIC_DIR`, else `../stoic` beside this site, else the
- * copy `scripts/fetch-stoic.ts` downloads into `.stoic` (as on Vercel, which
- * clones this repository alone).
+ * downloaded release.
  */
 export const stoicDir = () => {
   if (process.env.STOIC_DIR) return resolve(process.cwd(), process.env.STOIC_DIR);
   const sibling = resolve(process.cwd(), "../stoic");
-  return existsSync(sibling) ? sibling : resolve(process.cwd(), ".stoic");
+  return existsSync(sibling) ? sibling : downloadedStoic();
 };
+
+/** What links to the library's files on GitHub point at: the release the site was built from, or `main` for a checkout. */
+const stoicRef = () =>
+  stoicDir() === downloadedStoic() ? readFileSync(downloadedTag(), "utf8").trim() : "main";
 
 async function readStoic(path: string): Promise<string> {
   const file = resolve(stoicDir(), path);
@@ -60,25 +69,25 @@ export function rewriteHref(href: string, from: string, slugs: ReadonlySet<strin
   const where = `"${href}" in ${from}`;
   if (path.startsWith("..")) throw new Error(`Link ${where} leaves the repository.`);
 
-  if (path === "DESIGN.md") return `${route("/design/")}${anchor}`;
-  if (path === "docs/Adopting.md") return `${route("/adopting/")}${anchor}`;
+  if (path === "DESIGN.md") return `/design/${anchor}`;
+  if (path === "docs/Adopting.md") return `/adopting/${anchor}`;
   const contract = contractPath.exec(path)?.[1];
   if (contract) {
     if (!slugs.has(contract))
       throw new Error(`Link ${where} names a contract that does not exist.`);
-    return `${route(`/design/${contract}/`)}${anchor}`;
+    return `/design/${contract}/${anchor}`;
   }
 
   const file = resolve(stoicDir(), path);
   if (!existsSync(file)) throw new Error(`Link ${where} points at a missing file.`);
   const kind = statSync(file).isDirectory() ? "tree" : "blob";
-  return `${repositoryUrl}/${kind}/main/${path.replace(/\/$/, "")}${suffix}`;
+  return `${repositoryUrl}/${kind}/${stoicRef()}/${path.replace(/\/$/, "")}${suffix}`;
 }
 
 function rewriteSrc(src: string, from: string): string {
   if (scheme.test(src)) return src;
   const path = posix.normalize(posix.join(posix.dirname(from), src));
-  return `https://raw.githubusercontent.com/${repository}/main/${path}`;
+  return `https://raw.githubusercontent.com/${repository}/${stoicRef()}/${path}`;
 }
 
 /** A Markdown file of the library, as HTML, with the site's links. */
@@ -169,7 +178,7 @@ export async function contractBySlug(slug: string) {
 
 // MARK: Releases
 
-/** The parts of a GitHub release the changelog shows. */
+/** The parts of a GitHub release the site uses. */
 export class Release extends Schema.Class<Release>("Release")({
   tag_name: Schema.NonEmptyString,
   name: Schema.NullOr(Schema.String),
@@ -178,6 +187,9 @@ export class Release extends Schema.Class<Release>("Release")({
   prerelease: Schema.Boolean,
   draft: Schema.Boolean,
   body: Schema.NullOr(Schema.String),
+  assets: Schema.Array(
+    Schema.Struct({ name: Schema.String, browser_download_url: Schema.NonEmptyString })
+  ),
 }) {}
 
 const Releases = Schema.Array(Release);
@@ -239,14 +251,18 @@ async function fetchReleases(): Promise<readonly Release[]> {
   }
 }
 
+/** The repository's published releases, pre-releases included, newest first. */
+export const publishedReleases = async (): Promise<readonly Release[]> =>
+  (await fetchReleases())
+    .filter((release) => !release.draft && release.published_at !== null)
+    .sort((a, b) => b.published_at!.localeCompare(a.published_at!));
+
 let releases: Promise<readonly RenderedRelease[]> | undefined;
 
-/** The repository's published releases, newest first, notes rendered. */
+/** The published releases with their notes rendered. */
 export const loadReleases = (): Promise<readonly RenderedRelease[]> =>
   (releases ??= (async () => {
-    const published = (await fetchReleases())
-      .filter((release) => !release.draft && release.published_at !== null)
-      .sort((a, b) => b.published_at!.localeCompare(a.published_at!));
+    const published = await publishedReleases();
     return Promise.all(
       published.map(async (release) => {
         const id = `release-${release.tag_name.replace(/[^A-Za-z0-9._-]+/g, "-")}`;
