@@ -71,6 +71,15 @@ const css = `.site-header {
 }
 `;
 
+// The reference's theme colours a page's title for the dark banner behind it.
+// Only the overview has that banner: every other page takes the colours of the
+// page itself, or its title is pale on pale for readers in light mode.
+const titleCss = `.documentation-hero--disabled {
+  --color-documentation-intro-title: var(--color-header-text);
+  --color-documentation-intro-eyebrow: var(--color-link);
+}
+`;
+
 const links = nav.map((item) => {
   const href = "href" in item ? item.href : item.route;
   // Every page here is within Docs, so it is marked, though only one is it.
@@ -86,8 +95,8 @@ const header =
   `</a><nav aria-label="Stoic site">${links.join("")}</nav></header>`;
 
 /**
- * One of the reference's pages, with the site's header and icons, and the
- * address search engines should know it by.
+ * One of the reference's pages, with the site's header and icons, a title
+ * that can be read, and the address search engines should know it by.
  */
 export function withSiteHeader(html: string, canonical: string | undefined): string {
   const link =
@@ -95,7 +104,7 @@ export function withSiteHeader(html: string, canonical: string | undefined): str
   const page = html
     .replace("/docs/favicon.ico", "/favicon.ico")
     .replace("/docs/favicon.svg", "/icon.svg")
-    .replace("</head>", () => `${link}<style>${css}</style></head>`)
+    .replace("</head>", () => `${link}<style>${css}${titleCss}</style></head>`)
     .replace(/<body[^>]*>/, (body) => `${body}${header}`);
   if (!page.includes(css) || !page.includes(header))
     throw new Error("The DocC reference's page has no <head> or <body> to put the site's header in.");

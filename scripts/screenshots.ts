@@ -221,6 +221,36 @@ async function checkDocs(browser: Browser, viewport: (typeof viewports)[number],
     problems.push(`${viewport.name} docs: Tab does not reach the link home first`);
   await page.keyboard.press("Enter");
   await page.waitForURL(`${origin}/`);
+  // A page without the overview's dark banner: its title reads on the page itself.
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${origin}/docs/documentation/stoic/deadline/`);
+    // Drawn, and in the theme's colours, which arrive on their own.
+    await page.waitForFunction(() => {
+      const h1 = document.querySelector(".documentation-hero--disabled h1");
+      return h1 && getComputedStyle(h1).getPropertyValue("--color-documentation-intro-accent") !== "";
+    });
+    const faint = await page.evaluate(() => {
+      const rgb = (colour: string) => colour.match(/[\d.]+/g)!.map(Number);
+      const luminance = (colour: string) => {
+        const [r, g, b] = rgb(colour).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const ground = (el: Element | null): string => {
+        if (!el) return "rgb(255, 255, 255)";
+        const colour = getComputedStyle(el).backgroundColor;
+        return rgb(colour)[3] === 0 ? ground(el.parentElement) : colour;
+      };
+      return ["h1", ".eyebrow"].flatMap((selector) => {
+        const el = document.querySelector(`.documentation-hero--disabled ${selector}`)!;
+        const [dark, light] = [luminance(getComputedStyle(el).color), luminance(ground(el))].sort((a, b) => a - b);
+        const contrast = (light! + 0.05) / (dark! + 0.05);
+        return contrast < 4.5 ? [`${selector} has a contrast of ${contrast.toFixed(1)}:1`] : [];
+      });
+    });
+    for (const problem of faint) problems.push(`${viewport.name} docs, a symbol, ${scheme}: ${problem}`);
+    await page.screenshot({ path: join(outDir, `docs-${viewport.name}-symbol-${scheme}-fold.png`) });
+  }
   await page.close();
 }
 
