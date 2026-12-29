@@ -10,10 +10,7 @@ const eslintConfig = defineConfig([
     // Default ignores of eslint-config-next:
     ".next/**",
     "out/**",
-    "stoic/**",
-    ".stoic/**",
     "build/**",
-    "public/docs/**",
     "next-env.d.ts",
   ]),
 ]);

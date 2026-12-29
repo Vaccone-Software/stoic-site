@@ -54,7 +54,7 @@ export const inlineText = (source: string) =>
   plainText(new Marked().Lexer.lexInline(source));
 
 /**
- * Markdown to HTML, at build time. GitHub-flavoured, with GitHub's heading
+ * Markdown to HTML. GitHub-flavoured, with GitHub's heading
  * ids, rewritten links, scrollable tables and Shiki-highlighted code.
  */
 export async function renderMarkdown(

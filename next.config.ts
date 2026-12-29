@@ -1,13 +1,14 @@
 import type { NextConfig } from "next";
 
-// A fully static site: `next build` writes plain HTML, CSS, JS and images to
-// `out/`, which Vercel serves as is.
-// Cache Components is off: its partial prerendering needs a server, and an
-// export has none.
+// Pages are made ahead and kept, and made again as the library's releases
+// change (lib/stoic). Cache Components is off: it is for pages that mix kept
+// and live parts, and every page here is kept whole.
 const nextConfig: NextConfig = {
-  output: "export",
   trailingSlash: true,
   images: { unoptimized: true },
+  redirects: async () => [
+    { source: "/docs", destination: "/docs/documentation/stoic/", permanent: false },
+  ],
   turbopack: {
     rules: {
       "*.css": {

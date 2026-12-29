@@ -24,8 +24,6 @@ jobs:
           bun-version: 1.4.2
       - run: bun install --frozen-lockfile
       - run: bun run lint
-      # The same build as Vercel's. The token lifts the GitHub API's rate
-      # limit, for reading Stoic's releases.
       - run: bun run build
         env:
           GITHUB_TOKEN: ${{ github.token }}

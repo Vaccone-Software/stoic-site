@@ -1,7 +1,5 @@
 import type { Metadata } from "next";
 import { canonical, origin } from "@/content/search";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { repository } from "@/lib/stoic";
 
 // What a page tells a search engine and a link preview, said one way for
@@ -14,10 +12,7 @@ const card = {
   url: "/opengraph-image.png",
   width: 1200,
   height: 630,
-  alt: readFileSync(
-    join(process.cwd(), "app", "opengraph-image.alt.txt"),
-    "utf8"
-  ).trim(),
+  alt: 'The name Stoic and the line "Reliable async code for Swift", beside an engraving of Atlas carrying the sky, set in an arched niche and printed as two-colour static.',
 };
 
 export function pageMetadata({

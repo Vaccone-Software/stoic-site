@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { Doc, DocPage } from "@/components/DocPage";
 import { search } from "@/content/search";
 import { JsonLd, article, breadcrumbs, maker, pageMetadata } from "@/lib/seo";
@@ -12,9 +13,8 @@ import {
 
 type Params = { params: Promise<{ slug: string }> };
 
-// Only the contracts in design/ exist; anything else is the 404.
-export const dynamicParams = false;
-
+// The ones to make ahead; a contract a later release adds is made when it is
+// first asked for.
 export async function generateStaticParams() {
   return (await loadContracts()).map(({ slug }) => ({ slug }));
 }
@@ -39,7 +39,7 @@ function described(contract: Contract) {
 }
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
-  const { contract } = await contractBySlug((await params).slug);
+  const { contract } = (await contractBySlug((await params).slug)) ?? notFound();
   return pageMetadata({ path: `/design/${contract.slug}/`, ...described(contract) });
 }
 
@@ -74,7 +74,7 @@ function Neighbour({
 
 export default async function ContractPage({ params }: Params) {
   const { slug } = await params;
-  const { contract, previous, next } = await contractBySlug(slug);
+  const { contract, previous, next } = (await contractBySlug(slug)) ?? notFound();
   const { html, headings } = await renderDoc(`design/${slug}.md`);
   return (
     <DocPage

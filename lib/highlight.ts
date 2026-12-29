@@ -5,7 +5,7 @@ import {
   type ThemeRegistration,
 } from "shiki";
 
-// Code is highlighted when the site builds, so no highlighter ships to the
+// Code is highlighted when a page is made, so no highlighter ships to the
 // browser. The theme is the landing page's palette: bone for text, dim for
 // comments, verdigris for keywords and nothing else loud. The colours repeat
 // the tokens in globals.css, which a TextMate theme cannot read.

@@ -1,4 +1,4 @@
-// Serves the static export and photographs every page at phone, tablet,
+// Serves the built site and photographs every page at phone, tablet,
 // laptop and wide sizes, so a change is reviewed as people will see it. Also
 // fails on console errors and on any element wider than the page, and checks
 // the home page's mosaic: that its seal is never cut off or moved, that no
@@ -11,8 +11,8 @@
 import { chromium, type Browser, type Page } from "playwright";
 import { join } from "node:path";
 import { mkdir } from "node:fs/promises";
+import { serve } from "./serve";
 
-const root = join(import.meta.dir, "..", "out");
 const outDir = join(import.meta.dir, "..", "screenshots");
 const pages = [
   "/",
@@ -188,7 +188,6 @@ async function checkDocs(browser: Browser, viewport: (typeof viewports)[number],
     isMobile: touch,
   });
   page.on("pageerror", (error) => problems.push(`${viewport.name} docs: page error: ${error.message}`));
-  const origin = `http://localhost:${server.port}`;
   const check = async (where: string) => {
     const home = page.locator(".site-header-home");
     if ((await page.locator(".site-header").count()) !== 1 || !(await home.isVisible()))
@@ -225,22 +224,7 @@ async function checkDocs(browser: Browser, viewport: (typeof viewports)[number],
   await page.close();
 }
 
-const server = Bun.serve({
-  port: 0,
-  async fetch(request) {
-    let path = new URL(request.url).pathname;
-    if (path.endsWith("/")) path += "index.html";
-    const file = Bun.file(join(root, decodeURIComponent(path)));
-    // Like Vercel: a missing path answers 404 with the site's 404.html.
-    return (await file.exists())
-      ? new Response(file)
-      : new Response(Bun.file(join(root, "404.html")), {
-          status: 404,
-          headers: { "Content-Type": "text/html" },
-        });
-  },
-});
-
+const { origin, stop } = await serve();
 await mkdir(outDir, { recursive: true });
 const browser = await chromium.launch();
 const problems: string[] = [];
@@ -263,7 +247,7 @@ for (const viewport of viewports) {
     problems.push(`${viewport.name}: page error: ${error.message}`)
   );
   for (const path of pages) {
-    navigating = `http://localhost:${server.port}${path}`;
+    navigating = `${origin}${path}`;
     const response = await page.goto(navigating, { waitUntil: "networkidle" });
     const expected = missing.has(path) ? 404 : 200;
     if (response?.status() !== expected)
@@ -294,13 +278,13 @@ for (const viewport of viewports) {
 if (wanted("seal")) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on("pageerror", (error) => problems.push(`seal sizes: page error: ${error.message}`));
-  await page.goto(`http://localhost:${server.port}/`, { waitUntil: "networkidle" });
+  await page.goto(`${origin}/`, { waitUntil: "networkidle" });
   await checkSealSizes(page, problems);
   await page.close();
 }
 await Promise.all(viewports.map((viewport) => checkDocs(browser, viewport, problems)));
 await browser.close();
-server.stop();
+stop();
 
 if (problems.length > 0) {
   console.error(problems.join("\n"));

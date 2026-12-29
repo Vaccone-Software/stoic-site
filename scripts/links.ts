@@ -1,86 +1,64 @@
-// Crawls the static export and checks that every internal link and asset
-// resolves to a file, and that every #fragment names an id on its page.
-// The DocC reference's pages are checked too, header included; what its
-// renderer draws is not in the HTML.
+// Reads every page of the built site from its server and checks that every
+// internal link and asset answers, and that every #fragment names an id on its
+// page. Pages of the DocC reference are only asked for: their links are drawn
+// by its renderer.
 //
 //   bun run build && bun run links
-import { Glob } from "bun";
-import { existsSync, statSync } from "node:fs";
-import { join, posix } from "node:path";
+import { serve } from "./serve";
 
-const root = join(import.meta.dir, "..", "out");
-if (!existsSync(root)) {
-  console.error(`No ${root}. Run \`bun run build\` first.`);
-  process.exit(1);
-}
+const { origin, stop } = await serve();
+const problems = new Set<string>();
+const pages = new Map<string, Promise<Set<string>>>();
+let links = 0;
 
-type Page = { links: string[]; ids: Set<string> };
-const pages = new Map<string, Page>();
+/** The ids on a page, once it and all it links to have been checked. */
+const visit = (path: string, from: string) => {
+  let page = pages.get(path);
+  if (!page) pages.set(path, (page = read(path, from)));
+  return page;
+};
 
-for await (const file of new Glob("**/*.html").scan(root)) {
-  const links: string[] = [];
+async function read(path: string, from: string): Promise<Set<string>> {
   const ids = new Set<string>();
+  const response = await fetch(origin + path);
+  if (!response.ok) problems.add(`${from}: ${path} answered ${response.status}`);
+  if (path.startsWith("/docs/") || !response.headers.get("Content-Type")?.startsWith("text/html")) {
+    await response.body?.cancel();
+    return ids;
+  }
+  const found: string[] = [];
   await new HTMLRewriter()
     .on("a[href], link[href], script[src], img[src], source[src]", {
-      element(element) {
-        const value = element.getAttribute("href") ?? element.getAttribute("src");
-        if (value) links.push(value);
-      },
+      element: (element) => void found.push((element.getAttribute("href") ?? element.getAttribute("src"))!),
     })
-    .on("[id]", {
-      element(element) {
-        ids.add(element.getAttribute("id")!);
-      },
-    })
-    .transform(new Response(await Bun.file(join(root, file)).text()))
+    .on("[id]", { element: (element) => void ids.add(element.getAttribute("id")!) })
+    .transform(response)
     .text();
-  pages.set(file, { links, ids });
-}
-
-/** The file in `out/` that a site path is served from, if there is one. */
-function fileFor(path: string): string | undefined {
-  const clean = decodeURIComponent(path).replace(/^\//, "");
-  const candidates = clean === "" || clean.endsWith("/")
-    ? [`${clean}index.html`]
-    : [clean, `${clean}/index.html`, `${clean}.html`];
-  return candidates.find((candidate) => {
-    const full = join(root, candidate);
-    return existsSync(full) && statSync(full).isFile();
-  });
-}
-
-const problems: string[] = [];
-let checked = 0;
-let external = 0;
-
-for (const [file, page] of pages) {
-  const here = `/${file}`;
-  for (const raw of page.links) {
-    if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(raw)) {
-      external++;
-      continue;
-    }
-    // Relative links resolve against where the page is served.
-    const url = new URL(raw, `http://site${here}`);
-    checked++;
-    const target = fileFor(url.pathname);
-    if (!target) {
-      problems.push(`${file}: ${raw} does not resolve to a file`);
-      continue;
-    }
+  for (const raw of found) {
+    const url = new URL(raw, origin + path);
+    if (url.origin !== origin) continue;
+    links++;
+    const target = visit(url.pathname, path);
     const fragment = decodeURIComponent(url.hash.slice(1));
-    if (fragment && target.endsWith(".html")) {
-      const ids = pages.get(target)?.ids;
-      if (!ids?.has(fragment))
-        problems.push(`${file}: ${raw} names #${fragment}, which ${posix.join("/", target)} does not have`);
-    }
+    checks.push(
+      target.then((ids) => {
+        if (fragment && !ids.has(fragment)) problems.add(`${path}: ${raw} names #${fragment}, which is not there`);
+      })
+    );
   }
+  return ids;
 }
 
-console.log(
-  `${pages.size} pages, ${checked} internal links checked, ${external} external.`
-);
-if (problems.length > 0) {
-  console.error([...new Set(problems)].join("\n"));
+const checks: Promise<void>[] = [];
+await visit("/", "start");
+const sitemap = await (await fetch(`${origin}/sitemap.xml`)).text();
+for (const [, path] of sitemap.matchAll(/<loc>https:\/\/[^/]+(\/[^<]*)<\/loc>/g))
+  if (!path!.startsWith("/docs/")) await visit(path!, "sitemap.xml");
+for (let done = 0; done < checks.length; done++) await checks[done];
+stop();
+
+console.log(`${pages.size} addresses, ${links} internal links checked.`);
+if (problems.size > 0) {
+  console.error([...problems].join("\n"));
   process.exit(1);
 }

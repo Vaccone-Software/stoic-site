@@ -1,37 +1,19 @@
-import { existsSync } from "node:fs";
-import { readdir } from "node:fs/promises";
-import { join } from "node:path";
 import type { MetadataRoute } from "next";
 import { canonical } from "@/content/search";
+import { referencePages } from "@/lib/reference";
 import { loadContracts } from "@/lib/stoic";
 
-export const dynamic = "force-static";
-
 // Every page, at its canonical address, and every page of the DocC
-// reference the build carries: a symbol's page is where a search for the
-// symbol should land (scripts/fetch-docs.ts puts it in public/docs).
+// reference: a symbol's page is where a search for the symbol should land.
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const contracts = await loadContracts();
-  const pages = [
+  const [contracts, reference] = await Promise.all([loadContracts(), referencePages()]);
+  return [
     "/",
     "/adopting/",
     "/design/",
     ...contracts.map((contract) => `/design/${contract.slug}/`),
     "/changelog/",
     "/credits/",
-  ];
-  return [...pages, ...(await referencePages())].map((path) => ({
-    url: canonical(path),
-  }));
-}
-
-async function referencePages(): Promise<string[]> {
-  const root = join(process.cwd(), "public", "docs");
-  const documentation = join(root, "documentation");
-  if (!existsSync(documentation)) return [];
-  const files = await readdir(documentation, { recursive: true });
-  return files
-    .filter((file) => file === "index.html" || file.endsWith("/index.html"))
-    .map((file) => `/docs/documentation/${file.slice(0, -"index.html".length)}`)
-    .sort();
+    ...reference.map((path) => `/docs${path}/`),
+  ].map((path) => ({ url: canonical(path) }));
 }
